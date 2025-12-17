@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Paradas da Linha</title>
+
+    <style>
+        /* ======== ESTILOS GERAIS ======== */
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f6f6f6;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 25px;
+        }
+
+        /* ======== BOTÕES ======== */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            text-align: center;
+            transition: background 0.3s;
+        }
+
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #0056b3;
+        }
+
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+            width: 100%;
+            margin-bottom: 8px;
+        }
+        .btn-secondary:hover {
+            background-color: #555;
+        }
+
+        .btn-outline-secondary {
+            background-color: transparent;
+            border: 1px solid #ccc;
+            color: #333;
+            width: 100%;
+        }
+        .btn-outline-secondary:hover {
+            background-color: #ddd;
+        }
+
+        /* ======== TABELA ======== */
+        .table-container {
+            overflow-x: auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: center;
+        }
+
+        th, td {
+            padding: 10px;
+            border: 1px solid #ddd;
+        }
+
+        thead {
+            background-color: #333;
+            color: white;
+        }
+
+        td.text-start {
+            text-align: left;
+        }
+
+        fieldset {
+            border: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        /* ======== MODAL ======== */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0; top: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 300px;
+            max-width: 90%;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .btn-close {
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            color: #888;
+        }
+
+        .btn-close:hover {
+            color: #000;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+
+</head>
+<body>
+
+<h1>Status de Paradas da Linha</h1>
+
+<button type="button" class="btn btn-primary" onclick="abrirModal()">Exportar CSV</button>
+
+<!-- === TABELA DINÂMICA (ATUALIZADA POR AJAX) === -->
+<div id="tabela-paradas">
+    {% include "producao/tabela_paradas.html" %}
+</div>
+
+<!-- ===== MODAL ===== -->
+<div class="modal" id="modalExportar">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h5 class="modal-title">Exportar CSV</h5>
+            <button class="btn-close" onclick="fecharModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p>Selecione o período:</p>
+            <button class="btn btn-secondary" onclick="baixarCSV('7dias')">Últimos 7 dias</button>
+            <button class="btn btn-secondary" onclick="baixarCSV('1mes')">Último mês</button>
+            <button class="btn btn-secondary" onclick="baixarCSV('6meses')">Últimos 6 meses</button>
+            <button class="btn btn-secondary" onclick="baixarCSV('1ano')">Último ano</button>
+            <button class="btn btn-secondary" onclick="baixarCSV('todos')">Todo o banco</button>
+            <button class="btn btn-outline-secondary" onclick="fecharModal()">Cancelar</button>
+        </div>
+    </div>
+</div>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+
+    // === AJAX PARA ATUALIZAR A TABELA ===
+    function atualizarTabela() {
+        fetch("{% url 'tabela_paradas' %}", {
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+        })
+        .then(response => response.text())
+        .then(html => {
+            document.querySelector("#tabela-paradas").innerHTML = html;
+            console.log("[DEBUG] Tabela atualizada às " + new Date().toLocaleTimeString());
+        })
+        .catch(error => {
+            console.error("[ERRO] Falha ao atualizar tabela:", error);
+        });
+    }
+
+    // Atualiza a cada 3 segundos
+    setInterval(atualizarTabela, 3000);
+    atualizarTabela();
+
+
+    // === WEBSOCKET ===
+    const socket = new WebSocket('ws://' + window.location.host + '/ws/paradas/');
+
+    socket.onmessage = function(e) {
+        const data = JSON.parse(e.data);
+        console.log("📡 WebSocket:", data);
+
+        if (data.evento === "inicio_parada") {
+            alert(`🔴 Linha ${data.linha} PAROU às ${data.inicio}`);
+            atualizarTabela();
+
+        } else if (data.evento === "fim_parada") {
+            alert(`🟢 Linha ${data.linha} VOLTOU às ${data.fim}`);
+            atualizarTabela();
+        }
+    };
+
+    socket.onopen = () => console.log("✅ WebSocket conectado");
+    socket.onclose = () => console.log("❌ WebSocket desconectado");
+
+
+    // === FUNÇÃO REGISTRAR MOTIVO ===
+    window.enviarMotivo = function(nome_linha, inicio_parada, fim_parada, motivo) {
+        fetch("{% url 'registrar_motivo' %}", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRFToken": "{{ csrf_token }}"
+            },
+            body: new URLSearchParams({
+                nome_linha,
+                inicio_parada,
+                fim_parada,
+                motivo
+            })
+        }).then(r => {
+            if (r.ok) atualizarTabela();
+        });
+    };
+
+    // === MODAL ===
+    window.abrirModal = () => document.getElementById('modalExportar').classList.add('show');
+    window.fecharModal = () => document.getElementById('modalExportar').classList.remove('show');
+
+    window.baixarCSV = (filtro) => {
+        window.location.href = "{% url 'exportar_csv' filtro='FILTRO_TEMP' %}".replace('FILTRO_TEMP', filtro);
+        fecharModal();
+    };
+
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,64 @@
+<div class="table-container">
+    <table>
+        <thead>
+            <tr>
+                <th>Linha</th>
+                <th>Início da Parada</th>
+                <th>Fim da Parada</th>
+                <th style="min-width: 250px;">Motivo da Parada</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for parada in paradas %}
+            <tr>
+                <td>{{ parada.nome_linha }}</td>
+                <td>{{ parada.inicio_parada }}</td>
+                <td>{{ parada.fim_parada|default:"Ainda em parada" }}</td>
+
+                <td class="text-start">
+
+                    {% if parada.fim_parada %}
+                        <!-- 👍 Parada encerrada → motivos liberados -->
+                        <fieldset>
+                            <div>
+                                <input type="radio" name="motivo_{{ forloop.counter }}"
+                                    onclick="enviarMotivo('{{ parada.nome_linha }}', '{{ parada.inicio_parada }}', '{{ parada.fim_parada }}', 'setup')">
+                                Setup
+                            </div>
+
+                            <div>
+                                <input type="radio" name="motivo_{{ forloop.counter }}"
+                                    onclick="enviarMotivo('{{ parada.nome_linha }}', '{{ parada.inicio_parada }}', '{{ parada.fim_parada }}', 'refeicao')">
+                                Refeição
+                            </div>
+
+                            <div>
+                                <input type="radio" name="motivo_{{ forloop.counter }}"
+                                    onclick="enviarMotivo('{{ parada.nome_linha }}', '{{ parada.inicio_parada }}', '{{ parada.fim_parada }}', 'manutencao')">
+                                Manutenção
+                            </div>
+
+                            <div>
+                                <input type="radio" name="motivo_{{ forloop.counter }}"
+                                    onclick="enviarMotivo('{{ parada.nome_linha }}', '{{ parada.inicio_parada }}', '{{ parada.fim_parada }}', 'logistica')">
+                                Logística
+                            </div>
+
+                            <div>
+                                <input type="radio" name="motivo_{{ forloop.counter }}"
+                                    onclick="enviarMotivo('{{ parada.nome_linha }}', '{{ parada.inicio_parada }}', '{{ parada.fim_parada }}', 'externo')">
+                                Externo
+                            </div>
+                        </fieldset>
+
+                    {% else %}
+                        <!-- 🟥 Parada ainda ativa → motivos bloqueados -->
+                        <strong style="color: red;">Aguardando retorno...</strong>
+                    {% endif %}
+
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
